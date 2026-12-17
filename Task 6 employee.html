@@ -6,6 +6,10 @@
     <title>Employee Management System</title>
 
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: Arial, sans-serif;
             background: #f2f5f9;
@@ -14,17 +18,18 @@
         }
 
         .container {
-            max-width: 850px;
+            max-width: 900px;
             margin: auto;
         }
 
         .form-box {
-            max-width: 400px;
+            max-width: 420px;
             margin: 0 auto 30px;
             padding: 25px;
             background: white;
-            border: 1px solid #333;
+            border: 1px solid #ddd;
             border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
         }
 
         h2, h3 {
@@ -36,14 +41,20 @@
             display: block;
             margin-top: 12px;
             margin-bottom: 5px;
+            font-weight: bold;
         }
 
         input, select {
             width: 100%;
-            box-sizing: border-box;
-            padding: 10px;
+            padding: 11px;
             border: 1px solid #aaa;
-            border-radius: 5px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        input:focus, select:focus {
+            outline: 2px solid #1769aa;
+            border-color: #1769aa;
         }
 
         button {
@@ -53,11 +64,17 @@
             cursor: pointer;
             background: #1769aa;
             color: white;
+            font-size: 14px;
+        }
+
+        button:hover {
+            opacity: 0.85;
         }
 
         #addBtn {
             display: block;
-            margin: 20px auto 0;
+            width: 100%;
+            margin-top: 20px;
         }
 
         .table-box {
@@ -65,11 +82,13 @@
             padding: 20px;
             border-radius: 12px;
             overflow-x: auto;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
+            min-width: 550px;
         }
 
         th, td {
@@ -89,23 +108,42 @@
 
         #message {
             text-align: center;
+            font-weight: bold;
+            margin-top: 15px;
+            min-height: 20px;
+        }
+
+        .success {
             color: #176b35;
+        }
+
+        .error {
+            color: #d93025;
+        }
+
+        .empty-message {
+            text-align: center;
+            color: #777;
         }
     </style>
 </head>
 
 <body>
+
 <div class="container">
 
     <div class="form-box">
-        <h2>Employee Form</h2>
+
+        <h2>Employee Management System</h2>
 
         <form id="employeeForm">
+
             <label for="empId">Employee ID</label>
-            <input type="number" id="empId" required>
+            <input type="number" id="empId" min="1" required>
 
             <label for="empName">Employee Name</label>
-            <input type="text" id="empName" required>
+            <input type="text" id="empName"
+                   placeholder="Enter employee name" required>
 
             <label for="empRole">Role</label>
             <select id="empRole" required>
@@ -118,19 +156,26 @@
             </select>
 
             <label for="empSalary">Salary (₹)</label>
-            <input type="number" id="empSalary" min="0"
-                   step="0.01" required>
+            <input type="number" id="empSalary"
+                   min="0" step="0.01"
+                   placeholder="Enter salary" required>
 
-            <button type="submit" id="addBtn">Add Employee</button>
+            <button type="submit" id="addBtn">
+                Add Employee
+            </button>
+
         </form>
 
-        <p id="message" role="status"></p>
+        <p id="message" role="status" aria-live="polite"></p>
+
     </div>
 
     <div class="table-box">
+
         <h3>Employee Details</h3>
 
         <table>
+
             <thead>
                 <tr>
                     <th>ID</th>
@@ -142,71 +187,156 @@
             </thead>
 
             <tbody id="employeeTable">
-                <!-- Employee rows appear here -->
+                <tr id="emptyRow">
+                    <td colspan="5" class="empty-message">
+                        No employees added yet.
+                    </td>
+                </tr>
             </tbody>
+
         </table>
+
     </div>
 
 </div>
 
 <script>
+
     const form = document.getElementById("employeeForm");
     const table = document.getElementById("employeeTable");
     const message = document.getElementById("message");
 
     form.addEventListener("submit", function(event) {
+
         event.preventDefault();
 
+        // Get form values
+
         const id = document.getElementById("empId").value.trim();
-        const name = document.getElementById("empName").value.trim();
+
+        const empName = document.getElementById("empName").value.trim();
+
         const role = document.getElementById("empRole").value;
+
         const salary = document.getElementById("empSalary").value;
 
-        if (!id || !name || !role || salary === "") {
-            message.textContent = "Please fill all fields.";
+        // Required field validation
+
+        if (!id || !empName || !role || salary === "") {
+            showMessage("Please fill all fields.", "error");
             return;
         }
 
-         const rows = table.querySelectorAll("tr");
+        if (Number(id) <= 0 || Number(salary) < 0) {
+            showMessage("Please enter valid ID and salary.", "error");
+            return;
+        }
 
-        for (const row of rows) {
-            if (row.cells[0].textContent === id) {
-                message.textContent = "Employee ID already exists!";
+        // Duplicate Employee ID check
+
+        const rows = table.querySelectorAll("tr:not(#emptyRow)");
+
+        for (const existingRow of rows) {
+
+            if (existingRow.cells[0].textContent === id) {
+
+                showMessage("Employee ID already exists!", "error");
                 return;
+
             }
         }
 
-    
+        // Remove empty message
+
+        const emptyRow = document.getElementById("emptyRow");
+
+        if (emptyRow) {
+            emptyRow.remove();
+        }
+
+        // Create employee row
+
         const row = document.createElement("tr");
 
-        [id, name, role, Number(salary).toFixed(2)].forEach(value => {
+        [id, empName, role, Number(salary).toFixed(2)].forEach(value => {
+
             const cell = document.createElement("td");
+
             cell.textContent = value;
+
             row.appendChild(cell);
+
         });
 
-       
+        // Delete button
+
         const actionCell = document.createElement("td");
+
         const deleteBtn = document.createElement("button");
 
         deleteBtn.textContent = "Delete";
+
         deleteBtn.className = "delete-btn";
 
         deleteBtn.addEventListener("click", function() {
+
             row.remove();
-            message.textContent = "Employee deleted.";
+
+            // Show empty message if no employees remain
+
+            if (table.querySelectorAll("tr:not(#emptyRow)").length === 0) {
+
+                const empty = document.createElement("tr");
+
+                empty.id = "emptyRow";
+
+                const cell = document.createElement("td");
+
+                cell.colSpan = 5;
+
+                cell.className = "empty-message";
+
+                cell.textContent = "No employees added yet.";
+
+                empty.appendChild(cell);
+
+                table.appendChild(empty);
+
+            }
+
+            showMessage("Employee deleted successfully.", "success");
+
         });
 
         actionCell.appendChild(deleteBtn);
+
         row.appendChild(actionCell);
 
-     
+        // Add row to table
+
         table.appendChild(row);
 
-        message.textContent = "Employee added successfully!";
+        showMessage("Employee added successfully!", "success");
+
+        // Reset form
+
         form.reset();
+
     });
+
+    // Display messages
+
+    function showMessage(text, type) {
+
+        message.textContent = text;
+
+        message.className = type;
+
+    }
+
 </script>
 
 </body>
 </html>
+ 
+ 
